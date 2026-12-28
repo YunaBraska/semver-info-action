@@ -1,6 +1,7 @@
 //https://github.com/actions/toolkit/tree/main/packages/
 import {processVersionFile} from "./version_file";
 import fs, {PathOrFileDescriptor} from "fs";
+import path from "path";
 import {updateBadges} from "./badges_shield_updater";
 import {replaceNullWithEmptyMap} from "./common_processing";
 
@@ -18,39 +19,41 @@ const semver = require('semver');
 const core = require('@actions/core');
 type ResultType = string | number | boolean | null;
 
-try {
-    let workDir = core.getInput('work-dir') || null;
-    let semverA = core.getInput('semver-a') || null;
-    let semverB = core.getInput('semver-b') || null;
-    let fallBackSemverA = core.getInput('fallback-semver-a') || null;
-    let fallBackSemverB = core.getInput('fallback-semver-b') || null;
-    let increaseA = core.getInput('increase-a') || null;
-    let increaseB = core.getInput('increase-b') || null;
-    let nullToEmpty = core.getInput('null-to-empty') || null;
-    let useVersionTxt = core.getInput('use-version-txt') || null;
+if (require.main === module) {
+    try {
+        let workDir = core.getInput('work-dir') || null;
+        let semverA = core.getInput('semver-a') || null;
+        let semverB = core.getInput('semver-b') || null;
+        let fallBackSemverA = core.getInput('fallback-semver-a') || null;
+        let fallBackSemverB = core.getInput('fallback-semver-b') || null;
+        let increaseA = core.getInput('increase-a') || null;
+        let increaseB = core.getInput('increase-b') || null;
+        let nullToEmpty = core.getInput('null-to-empty') || null;
+        let useVersionTxt = core.getInput('use-version-txt') || null;
 
-    let result = run(
-        workDir,
-        semverA,
-        semverB,
-        fallBackSemverA,
-        fallBackSemverB,
-        increaseA,
-        increaseB,
-        !isEmpty(nullToEmpty) ? nullToEmpty.toLowerCase() === 'true' : true,
-        !isEmpty(useVersionTxt) ? useVersionTxt.toLowerCase() === 'true' : false,
-    );
+        let result = run(
+            workDir,
+            semverA,
+            semverB,
+            fallBackSemverA,
+            fallBackSemverB,
+            increaseA,
+            increaseB,
+            !isEmpty(nullToEmpty) ? nullToEmpty.toLowerCase() === 'true' : true,
+            !isEmpty(useVersionTxt) ? useVersionTxt.toLowerCase() === 'true' : false,
+        );
 
-    console.log(JSON.stringify(Object.fromEntries(result), null, 4));
+        console.log(JSON.stringify(Object.fromEntries(result), null, 4));
 
-    result.forEach((value, key) => {
-        core.setOutput(key, value);
-    });
-} catch (e) {
-    if (typeof e === "string") {
-        core.setFailed(e.toUpperCase());
-    } else if (e instanceof Error) {
-        core.setFailed(e.message);
+        result.forEach((value, key) => {
+            core.setOutput(key, value);
+        });
+    } catch (e) {
+        if (typeof e === "string") {
+            core.setFailed(e.toUpperCase());
+        } else if (e instanceof Error) {
+            core.setFailed(e.message);
+        }
     }
 }
 
@@ -66,9 +69,10 @@ function run(
     useVersionTxt: boolean
 ): Map<string, ResultType> {
     //DEFAULTS
-    if (!workDir || workDir === "." || !fs.existsSync(workDir.toString())) {
-        workDir = getWorkingDirectory(process.env['GITHUB_WORKSPACE']?.toString() || null);
-    }
+    const workspace = process.env.GITHUB_WORKSPACE;
+    const baseDir = workspace && fs.existsSync(workspace) ? workspace : process.cwd();
+    const project = path.resolve(baseDir, workDir?.toString() || '.');
+    workDir = fs.existsSync(project) ? project : baseDir;
     let result = new Map<string, ResultType>();
     let versionTxt = processVersionFile(result, workDir, 10);
     orgSemverB = useVersionTxt && !isEmpty(semver.valid(versionTxt)) ? versionTxt! : orgSemverB;
@@ -214,10 +218,6 @@ function nextSnapshotVersion(version: string): string {
         return snapshotSemver(version);
     }
     return `${semver.inc(version, S_PATCH_1)}-SNAPSHOT`;
-}
-
-function getWorkingDirectory(workspace: string | undefined | null): PathOrFileDescriptor {
-    return workspace && fs.existsSync(workspace) ? workspace : process.cwd();
 }
 
 module.exports = {run};

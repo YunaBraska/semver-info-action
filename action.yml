@@ -1,6 +1,10 @@
 name: 'Semver Info Action'
 description: 'Cleans, parses, and compares semantic versions, providing essential insights into versioning, stability, and compatibility'
 inputs:
+  work-dir:
+    description: 'Directory for version.txt and badges. Relative paths start at the workspace. A missing directory falls back to the workspace.'
+    required: false
+    default: '.'
   semver-a:
     description: 'Semver A to process'
     required: false
