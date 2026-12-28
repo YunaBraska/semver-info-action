@@ -10,7 +10,7 @@ interface FirstLineResult {
 }
 
 export function processVersionFile(result: Map<string, ResultType2>, workDir: PathOrFileDescriptor, deep: number): string | null {
-    let fileList = listFiles(workDir, deep, 'version.txt', [], 0);
+    let fileList = listFiles(workDir, deep, '^version\\.txt$', [], 0);
     // Sort the file list by path length
     fileList.sort((a, b) => a.toString().length - b.toString().length);
     const firstLineResult: FirstLineResult | null = fileList

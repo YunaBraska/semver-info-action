@@ -10,7 +10,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.updateBadges = void 0;
 const fs_1 = __nccwpck_require__(7147);
 const common_processing_1 = __nccwpck_require__(3040);
-const REGEX_BADGE_GENERIC = /!\[c_(.*?)]\s*\(.*\/badge\/(.*?)(\?.*?)?\)/mg;
+const REGEX_BADGE_GENERIC = /!\[c_([^\]\r\n]+)]\s*\([^\s)]*?\/badge\/([^?)\r\n]+)(?:\?[^)\r\n]*)?\)/g;
 const brightgreen = '4c1';
 const green = '97CA00';
 const yellowgreen = 'a4a61d';
@@ -44,7 +44,7 @@ function setColor(key, val, color) {
     return color;
 }
 function updateBadges(result, workDir, deep) {
-    (0, common_processing_1.listFiles)(workDir, deep, '.*\\.(md|markdown|mdown|mkd|mdwn|mdtext|mdtxt)', [], 0).forEach(file => {
+    (0, common_processing_1.listFiles)(workDir, deep, '.*\\.(md|markdown|mdown|mkd|mdwn|mdtext|mdtxt)$', [], 0).forEach(file => {
         const fileContentOrg = (0, fs_1.readFileSync)(file, 'utf-8');
         let content = (0, common_processing_1.str)(fileContentOrg);
         content = content.replace(REGEX_BADGE_GENERIC, (match, key, link) => {
@@ -74,11 +74,11 @@ function updateLink(file, key, value, match, link) {
         // Replace the link with the new value
         if (match.toLowerCase().includes('shields.io')) {
             console.debug(`Updated [shields.io] key [${key}] file [${file}]`);
-            return match.replace(link, `${key}-${value}-${color}`);
+            return match.replace(`/badge/${link}`, `/badge/${key}-${value}-${color}`);
         }
         else if (match.toLowerCase().includes('badgen.net')) {
             console.debug(`Updated [badgen.net] key [${key}] file [${file}]`);
-            return match.replace(link, `${key}/${value}/${color}`);
+            return match.replace(`/badge/${link}`, `/badge/${key}/${value}/${color}`);
         }
     }
     return match;
@@ -339,9 +339,9 @@ function listFiles(dir, deep, filter, resultList, deep_current) {
     const files = fs.readdirSync(dir.toString(), { withFileTypes: true });
     for (const file of files) {
         if (file.isDirectory()) {
-            listFiles(path_1.default.join(dir.toString(), file.name), deep, filter, resultList, deep_current++);
+            listFiles(path_1.default.join(dir.toString(), file.name), deep, filter, resultList, deep_current + 1);
         }
-        else if (!filter || new RegExp(filter).test(file.name)) {
+        else if (file.isFile() && (!filter || new RegExp(filter).test(file.name))) {
             resultList.push(path_1.default.join(dir.toString(), file.name));
         }
     }
@@ -364,6 +364,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 //https://github.com/actions/toolkit/tree/main/packages/
 const version_file_1 = __nccwpck_require__(7834);
 const fs_1 = __importDefault(__nccwpck_require__(7147));
+const path_1 = __importDefault(__nccwpck_require__(1017));
 const badges_shield_updater_1 = __nccwpck_require__(4909);
 const common_processing_1 = __nccwpck_require__(3040);
 const S_MAJOR_1 = 'major';
@@ -377,36 +378,38 @@ const S_RC_2 = 'prerelease';
 const S_SNAPSHOT_1 = 'snapshot';
 const semver = __nccwpck_require__(1383);
 const core = __nccwpck_require__(2186);
-try {
-    let workDir = core.getInput('work-dir') || null;
-    let semverA = core.getInput('semver-a') || null;
-    let semverB = core.getInput('semver-b') || null;
-    let fallBackSemverA = core.getInput('fallback-semver-a') || null;
-    let fallBackSemverB = core.getInput('fallback-semver-b') || null;
-    let increaseA = core.getInput('increase-a') || null;
-    let increaseB = core.getInput('increase-b') || null;
-    let nullToEmpty = core.getInput('null-to-empty') || null;
-    let useVersionTxt = core.getInput('use-version-txt') || null;
-    let result = run(workDir, semverA, semverB, fallBackSemverA, fallBackSemverB, increaseA, increaseB, !isEmpty(nullToEmpty) ? nullToEmpty.toLowerCase() === 'true' : true, !isEmpty(useVersionTxt) ? useVersionTxt.toLowerCase() === 'true' : false);
-    console.log(JSON.stringify(Object.fromEntries(result), null, 4));
-    result.forEach((value, key) => {
-        core.setOutput(key, value);
-    });
-}
-catch (e) {
-    if (typeof e === "string") {
-        core.setFailed(e.toUpperCase());
+if (require.main === require.cache[eval('__filename')]) {
+    try {
+        let workDir = core.getInput('work-dir') || null;
+        let semverA = core.getInput('semver-a') || null;
+        let semverB = core.getInput('semver-b') || null;
+        let fallBackSemverA = core.getInput('fallback-semver-a') || null;
+        let fallBackSemverB = core.getInput('fallback-semver-b') || null;
+        let increaseA = core.getInput('increase-a') || null;
+        let increaseB = core.getInput('increase-b') || null;
+        let nullToEmpty = core.getInput('null-to-empty') || null;
+        let useVersionTxt = core.getInput('use-version-txt') || null;
+        let result = run(workDir, semverA, semverB, fallBackSemverA, fallBackSemverB, increaseA, increaseB, !isEmpty(nullToEmpty) ? nullToEmpty.toLowerCase() === 'true' : true, !isEmpty(useVersionTxt) ? useVersionTxt.toLowerCase() === 'true' : false);
+        console.log(JSON.stringify(Object.fromEntries(result), null, 4));
+        result.forEach((value, key) => {
+            core.setOutput(key, value);
+        });
     }
-    else if (e instanceof Error) {
-        core.setFailed(e.message);
+    catch (e) {
+        if (typeof e === "string") {
+            core.setFailed(e.toUpperCase());
+        }
+        else if (e instanceof Error) {
+            core.setFailed(e.message);
+        }
     }
 }
 function run(workDir, orgSemverA, orgSemverB, fallBackSemverA, fallBackSemverB, increaseA, increaseB, nullToEmpty, useVersionTxt) {
-    var _a;
     //DEFAULTS
-    if (!workDir || workDir === "." || !fs_1.default.existsSync(workDir.toString())) {
-        workDir = getWorkingDirectory(((_a = process.env['GITHUB_WORKSPACE']) === null || _a === void 0 ? void 0 : _a.toString()) || null);
-    }
+    const workspace = process.env.GITHUB_WORKSPACE;
+    const baseDir = workspace && fs_1.default.existsSync(workspace) ? workspace : process.cwd();
+    const project = path_1.default.resolve(baseDir, (workDir === null || workDir === void 0 ? void 0 : workDir.toString()) || '.');
+    workDir = fs_1.default.existsSync(project) ? project : baseDir;
     let result = new Map();
     let versionTxt = (0, version_file_1.processVersionFile)(result, workDir, 10);
     orgSemverB = useVersionTxt && !isEmpty(semver.valid(versionTxt)) ? versionTxt : orgSemverB;
@@ -546,9 +549,6 @@ function nextSnapshotVersion(version) {
     }
     return `${semver.inc(version, S_PATCH_1)}-SNAPSHOT`;
 }
-function getWorkingDirectory(workspace) {
-    return workspace && fs_1.default.existsSync(workspace) ? workspace : process.cwd();
-}
 module.exports = { run };
 
 
@@ -564,7 +564,7 @@ exports.processVersionFile = void 0;
 const common_processing_1 = __nccwpck_require__(3040);
 const fs = __nccwpck_require__(7147);
 function processVersionFile(result, workDir, deep) {
-    let fileList = (0, common_processing_1.listFiles)(workDir, deep, 'version.txt', [], 0);
+    let fileList = (0, common_processing_1.listFiles)(workDir, deep, '^version\\.txt$', [], 0);
     // Sort the file list by path length
     fileList.sort((a, b) => a.toString().length - b.toString().length);
     const firstLineResult = fileList

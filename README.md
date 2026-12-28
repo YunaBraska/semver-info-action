@@ -68,6 +68,7 @@ Snapshot handling:
 
 | parameter         | Example     | Default | Description                                                                                                      |
 |-------------------|-------------|---------|------------------------------------------------------------------------------------------------------------------|
+| work-dir          | module      | `.`     | Relative to the workspace. A missing directory falls back to the workspace for `version.txt` and badge updates.  |
 | semver-a          | v1.2.3-rc.4 | null    | Semver A to process                                                                                              |
 | semver-b          | v5.6.7-rc.8 | null    | Semver B to process - will be compared against the first semver                                                  |
 | fallBack-semver-a | 0.0.1       | null    | The fallback version A in case version A is not valid                                                            |
